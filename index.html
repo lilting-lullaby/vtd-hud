@@ -197,6 +197,14 @@ input:focus,select:focus{border-color:var(--accent)}
         <button class="btn primary" onclick="sendRaw()">发送</button>
       </div>
       <div class="console" id="cmdLog">[CLOUD] Initializing MQTT over WebSocket...</div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+        <div class="card-title" style="margin-bottom:6px"><span>固件云端 OTA 升级 (ESP32 / STM32)</span><span id="otaFwTag" class="sub">ESP --</span></div>
+        <div class="row">
+          <input id="otaUrl" type="text" placeholder="输入 .bin 公网 HTTPS/HTTP 链接" style="flex:1;min-width:170px">
+          <button class="btn" onclick="triggerCloudOta('@OTA ')">ESP32 云端 OTA</button>
+          <button class="btn primary" onclick="triggerCloudOta('@STM32OTA ')">STM32 云端 OTA</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -429,6 +437,11 @@ function applySetpoint(){
   const v = document.getElementById('setNum').value.trim();
   if(v !== '') sendCloudCmd(p + v, false);
 }
+function triggerCloudOta(prefix){
+  const u = document.getElementById('otaUrl').value.trim();
+  if(!u){ alert('请先输入固件 .bin 的 HTTPS/HTTP 链接'); return; }
+  sendCloudCmd(prefix + u, false);
+}
 function setScopePreset(p){
   scopePreset = p;
   ['heater','power','brgns','brgew','tp'].forEach(k=>{
@@ -537,7 +550,8 @@ function drawScope(){
 function applyData(d){
   lastData = d;
   const t = d.tel || {};
-  document.getElementById('identLine').textContent = `STM32 ${d.stm32_fw||'--'} (${d.stm32_uid||'--'}) | STA ${d.sta_ip||'--'} | Pub #${d.mqtt_pub||0}`;
+  document.getElementById('identLine').textContent = `STM32 ${d.stm32_fw||'--'} (${d.stm32_uid||'--'}) | ESP ${d.esp_fw||'--'} | STA ${d.sta_ip||'--'} | Pub #${d.mqtt_pub||0}`;
+  document.getElementById('otaFwTag').textContent = `ESP ${d.esp_fw||'--'} / STM32 ${d.stm32_fw||'--'}`;
   document.getElementById('vsysVal').textContent = fmt(t.vsys,3)+'V';
   document.getElementById('modePill').textContent = t.mode || '--';
   document.getElementById('rhVal').textContent = fmt(t.rh,3);
