@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VTD-Sensor V5 · Remote Cloud HUD</title>
+<style>
+:root{
+  --bg:#0b111b;--panel:#111927;--panel2:#162235;--border:#24344d;
+  --text:#e6edf7;--muted:#8899b4;--accent:#38bdf8;--teal:#2dd4bf;
+  --amber:#f59e0b;--red:#ef4444;--green:#22c55e;--violet:#a78bfa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden;width:100%}
+body{background:radial-gradient(1200px 600px at 15% -10%,#17253d 0%,#0b111b 60%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.45;min-height:100vh;padding:12px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:rgba(17,25,39,.92);border:1px solid var(--border);border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 260px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber);flex:0 0 auto}
+.dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+.dot.off{background:var(--red);box-shadow:0 0 10px var(--red)}
+.brand h1{font-size:16px;font-weight:700;letter-spacing:.3px}
+.sub{font-size:12px;color:var(--muted);font-family:var(--mono);word-break:break-all}
+.pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12px;font-family:var(--mono);color:var(--text)}
+.pill b{color:var(--accent);font-weight:600}
+.btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.btn:hover{border-color:var(--accent);background:#1c2c44}
+.btn:active{transform:translateY(1px)}
+.btn.active{background:rgba(56,189,248,.18);border-color:var(--accent);color:var(--accent)}
+.btn.safe{background:linear-gradient(135deg,#dc2626,#991b1b);border-color:#f87171;color:#fff;padding:8px 16px;font-weight:700;box-shadow:0 0 14px rgba(239,68,68,.35)}
+.btn.primary{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8;color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}
+.card-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.big{font-size:26px;font-weight:700;font-family:var(--mono);color:var(--text);letter-spacing:-.5px}
+.big small{font-size:13px;color:var(--muted);font-weight:500;margin-left:3px}
+.meta{font-size:12px;color:var(--muted);font-family:var(--mono);margin-top:4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;font-family:var(--mono);font-weight:600;background:#1e293b;color:var(--accent)}
+.tag.run{background:rgba(34,197,94,.16);color:var(--green)}
+.tag.safe{background:rgba(148,163,184,.15);color:#cbd5e1}
+.tag.warn{background:rgba(245,158,11,.18);color:var(--amber)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr);gap:12px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.compass-wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#compass{width:220px;height:220px;max-width:100%;background:#090f18;border:1px solid var(--border);border-radius:50%;flex:0 0 auto}
+.arm-grid{flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.arm{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-width:0}
+.arm .k{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.arm .v{font-size:15px;font-weight:700;font-family:var(--mono);margin-top:2px}
+.arm .s{font-size:11px;color:var(--teal);font-family:var(--mono)}
+#scope{width:100%;max-width:100%;height:230px;background:#090f18;border:1px solid var(--border);border-radius:10px;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=text],input[type=number],input[type=password],select{background:#090f18;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:13px;outline:none;min-width:0}
+input:focus,select:focus{border-color:var(--accent)}
+.console{background:#070b12;border:1px solid var(--border);border-radius:8px;padding:8px 10px;height:130px;overflow-y:auto;font-family:var(--mono);font-size:12px;color:#cbd5e1;white-space:pre-wrap;margin-top:8px}
+@media (max-width:960px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:540px){
+  body{padding:8px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.big{font-size:20px}
+  .compass-wrap{flex-direction:column;align-items:stretch}
+  #compass{width:190px;height:190px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div id="linkDot" class="dot"></div>
+      <div>
+        <h1>VTD-Sensor V5 <span style="color:var(--teal);font-weight:500">· Remote Cloud HUD</span></h1>
+        <div class="sub" id="identLine">MQTT 等待连接...</div>
+      </div>
+    </div>
+    <div class="pills">
+      <div class="pill">CLOUD <b id="cloudStat">CONNECTING</b></div>
+      <div class="pill">DEV <b id="devStat">--</b></div>
+      <div class="pill">VSYS <b id="vsysVal">--</b></div>
+      <div class="pill">MODE <b id="modePill">--</b></div>
+      <button class="btn safe" onclick="sendCloudCmd('SAFE', true)">SAFE 急停</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>MQTT 云端直连设置 (自动保存浏览器)</span><span id="rxRate" class="sub">RX Frames: 0</span></div>
+    <div class="row">
+      <input id="cfgUrl" type="text" value="wss://broker.emqx.io:8084/mqtt" style="flex:1.8;min-width:200px" placeholder="WSS URL">
+      <input id="cfgPrefix" type="text" value="vtd/v5_f2b888" style="flex:1.1;min-width:130px" placeholder="Topic Prefix">
+      <input id="cfgPin" type="text" value="2026" style="width:82px" placeholder="PIN">
+      <input id="cfgUser" type="text" placeholder="User (可选)" style="width:105px">
+      <input id="cfgPass" type="password" placeholder="Pass (可选)" style="width:105px">
+      <button class="btn primary" id="connBtn" onclick="connectCloud()">连接云端</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card">
+      <div class="card-title"><span>加热丝电阻 Rh</span><span id="phaseTag" class="tag safe">IDLE</span></div>
+      <div class="big"><span id="rhVal">--</span><small>Ω</small></div>
+      <div class="meta"><span>Rset: <b id="rsetVal">--</b> Ω</span><span>ΔR: <b id="drVal">--</b> Ω</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>加热功率 / 占空比</span><span id="heatTag" class="tag">OFF</span></div>
+      <div class="big"><span id="pVal">--</span><small>mW</small></div>
+      <div class="meta"><span>Duty: <b id="dutyVal">--</b>%</span><span>Vh: <b id="vhVal">--</b>V · <b id="ihVal">--</b>mA</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>环境温度 / Renv</span><span class="tag" id="sensTag">TP</span></div>
+      <div class="big"><span id="taVal">--</span><small>°C</small></div>
+      <div class="meta"><span>Renv: <b id="renvVal">--</b> Ω</span><span>Vcm: <b id="vcmVal">--</b> V</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>电桥激励 Vbrg</span><span class="tag" id="pwrTag">USB</span></div>
+      <div class="big"><span id="vbrgVal">--</span><small>V</small></div>
+      <div class="meta"><span>Flags: <b id="flagsVal">0x000</b></span><span>Frames: <b id="telCnt">0</b></span></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">
+        <span>二维热流矢量罗盘 (2D Vector)</span>
+        <div class="row" style="gap:6px">
+          <select id="vecSrc" style="padding:3px 6px;font-size:11px">
+            <option value="auto">自动 (RES/TP)</option>
+            <option value="res">电桥 Ω</option>
+            <option value="tp">热电堆 mV</option>
+          </select>
+          <button class="btn" style="padding:3px 8px;font-size:11px" onclick="zeroVector()">归零</button>
+        </div>
+      </div>
+      <div class="compass-wrap">
+        <canvas id="compass" width="220" height="220"></canvas>
+        <div class="arm-grid">
+          <div class="arm"><div class="k">N · 北 (CH4/14)</div><div class="v" id="rnVal">--</div><div class="s">TPN: <span id="tpnVal">--</span> mV</div></div>
+          <div class="arm"><div class="k">S · 南 (CH3/15)</div><div class="v" id="rsVal">--</div><div class="s">TPS: <span id="tpsVal">--</span> mV</div></div>
+          <div class="arm"><div class="k">E · 东 (CH1/12)</div><div class="v" id="reVal">--</div><div class="s">TPE: <span id="tpeVal">--</span> mV</div></div>
+          <div class="arm"><div class="k">W · 西 (CH2/13)</div><div class="v" id="rwVal">--</div><div class="s">TPW: <span id="tpwVal">--</span> mV</div></div>
+        </div>
+      </div>
+      <div class="meta" style="margin-top:8px">
+        <span>矢量幅值 |V|: <b id="vecMag">--</b></span>
+        <span>方位角 θ: <b id="vecAng">--</b></span>
+        <span id="zeroInfo">未归零</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>实时波形 (60 s 滚动)</span>
+        <div class="row" style="gap:4px">
+          <button class="btn active" id="pBtnHeater" style="padding:3px 8px;font-size:11px" onclick="setScopePreset('heater')">Rh/Rset</button>
+          <button class="btn" id="pBtnPower" style="padding:3px 8px;font-size:11px" onclick="setScopePreset('power')">功率</button>
+          <button class="btn" id="pBtnBrgNS" style="padding:3px 8px;font-size:11px" onclick="setScopePreset('brgns')">电桥N/S</button>
+          <button class="btn" id="pBtnBrgEW" style="padding:3px 8px;font-size:11px" onclick="setScopePreset('brgew')">电桥E/W</button>
+          <button class="btn" id="pBtnTP" style="padding:3px 8px;font-size:11px" onclick="setScopePreset('tp')">热电堆</button>
+        </div>
+      </div>
+      <canvas id="scope" width="680" height="230"></canvas>
+      <div class="meta" id="scopeLegend"><span>CH1: --</span><span>CH2: --</span></div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <div class="card-title"><span>远程模式与参数控制 (需核对 PIN)</span><span>MQTT Cmd</span></div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" onclick="sendCloudCmd('MODE=CV')">MODE=CV</button>
+        <button class="btn" onclick="sendCloudCmd('MODE=CP')">MODE=CP</button>
+        <button class="btn" onclick="sendCloudCmd('MODE=CTD')">MODE=CTD</button>
+        <button class="btn" onclick="sendCloudCmd('MODE=VTD')">MODE=VTD</button>
+        <button class="btn" onclick="sendCloudCmd('HEAT=ON')">HEAT=ON</button>
+        <button class="btn" onclick="sendCloudCmd('HEAT=OFF')">HEAT=OFF</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <select id="setType">
+          <option value="SET:CV=">CV 电压 (V)</option>
+          <option value="SET:CP=">CP 功率 (mW)</option>
+          <option value="SET:CTD=">CTD 过热 ΔT (K)</option>
+          <option value="VBRG=">电桥激励 Vbrg (V)</option>
+        </select>
+        <input id="setNum" type="number" step="0.1" value="0.0" style="width:110px">
+        <button class="btn primary" onclick="applySetpoint()">下发设定</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="recBtn" onclick="toggleRecord()">开始录数 (CSV)</button>
+        <button class="btn" onclick="downloadCsv()">下载 CSV (<span id="recCnt">0</span>)</button>
+        <button class="btn" onclick="clearCsv()">清空</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>远程串口指令终端</span><span class="sub" id="subTopic">--</span></div>
+      <div class="row">
+        <input id="cmdInput" type="text" placeholder="输入 STM32 指令，如 INFO? / VSYS? / BRG?" style="flex:1" onkeydown="if(event.key==='Enter')sendRaw()">
+        <button class="btn primary" onclick="sendRaw()">发送</button>
+      </div>
+      <div class="console" id="cmdLog">[CLOUD] Initializing MQTT over WebSocket...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Zero-dependency MQTT 3.1.1 over WebSocket (no external CDN needed)
+class MiniMqttClient {
+  constructor(url, opts) {
+    this.url = url;
+    this.opts = opts || {};
+    this.handlers = {};
+    this.rxBuf = new Uint8Array(0);
+    this.connected = false;
+    this.closedByUser = false;
+    this.pktId = 1;
+    this.ws = null;
+    this.pingTimer = null;
+    this.reconnTimer = null;
+    this._enc = new TextEncoder();
+    this._dec = new TextDecoder();
+    this._connect();
+  }
+  on(ev, fn) { this.handlers[ev] = fn; }
+  _emit(ev, ...args) { if (this.handlers[ev]) this.handlers[ev](...args); }
+  _strBytes(s) {
+    const b = this._enc.encode(s || '');
+    const out = new Uint8Array(2 + b.length);
+    out[0] = (b.length >> 8) & 0xFF; out[1] = b.length & 0xFF;
+    out.set(b, 2);
+    return out;
+  }
+  _remLenBytes(n) {
+    const arr = [];
+    do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 0x80; arr.push(d); } while (n > 0);
+    return new Uint8Array(arr);
+  }
+  _concat(parts) {
+    const total = parts.reduce((a, b) => a + b.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const p of parts) { out.set(p, off); off += p.length; }
+    return out;
+  }
+  _connect() {
+    try {
+      this.ws = new WebSocket(this.url, ['mqtt']);
+      this.ws.binaryType = 'arraybuffer';
+    } catch (e) { this._emit('error', e); this._scheduleReconnect(); return; }
+    this.ws.onopen = () => {
+      const hasUser = !!(this.opts.username && this.opts.username.length);
+      const hasPass = !!(this.opts.password && this.opts.password.length);
+      const flags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
+      const vh = new Uint8Array([0,4, 77,81,84,84, 4, flags, 0, 45]);
+      const parts = [vh, this._strBytes(this.opts.clientId || 'vtd_web')];
+      if (hasUser) parts.push(this._strBytes(this.opts.username));
+      if (hasPass) parts.push(this._strBytes(this.opts.password));
+      const body = this._concat(parts);
+      this.ws.send(this._concat([new Uint8Array([0x10]), this._remLenBytes(body.length), body]));
+    };
+    this.ws.onmessage = (ev) => {
+      const incoming = new Uint8Array(ev.data);
+      this.rxBuf = this._concat([this.rxBuf, incoming]);
+      this._parseLoop();
+    };
+    this.ws.onerror = (e) => { this._emit('error', 'WebSocket error'); };
+    this.ws.onclose = () => {
+      this.connected = false;
+      clearInterval(this.pingTimer);
+      if (!this.closedByUser) { this._emit('reconnect'); this._scheduleReconnect(); }
+    };
+  }
+  _scheduleReconnect() {
+    clearTimeout(this.reconnTimer);
+    if (!this.closedByUser) this.reconnTimer = setTimeout(() => this._connect(), this.opts.reconnectPeriod || 3000);
+  }
+  _parseLoop() {
+    while (this.rxBuf.length >= 2) {
+      const hdr = this.rxBuf[0];
+      const pktType = hdr >> 4;
+      let mult = 1, remLen = 0, idx = 1, completeHdr = false;
+      while (idx < this.rxBuf.length) {
+        const b = this.rxBuf[idx++];
+        remLen += (b & 0x7F) * mult;
+        if ((b & 0x80) === 0) { completeHdr = true; break; }
+        mult *= 128;
+        if (idx > 4) break;
+      }
+      if (!completeHdr || this.rxBuf.length < idx + remLen) break;
+      const body = this.rxBuf.subarray(idx, idx + remLen);
+      this.rxBuf = this.rxBuf.subarray(idx + remLen);
+      if (pktType === 2) {
+        if (body.length >= 2 && body[1] === 0) {
+          this.connected = true;
+          clearInterval(this.pingTimer);
+          this.pingTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === 1) this.ws.send(new Uint8Array([0xC0, 0x00]));
+          }, 25000);
+          this._emit('connect');
+        } else {
+          this._emit('error', 'CONNACK code ' + (body[1] ?? '?'));
+        }
+      } else if (pktType === 3) {
+        const qos = (hdr >> 1) & 3;
+        if (body.length >= 2) {
+          const tLen = (body[0] << 8) | body[1];
+          let pos = 2 + tLen;
+          if (pos <= body.length) {
+            const topic = this._dec.decode(body.subarray(2, pos));
+            if (qos > 0) pos += 2;
+            const msgText = this._dec.decode(body.subarray(pos));
+            this._emit('message', topic, msgText);
+          }
+        }
+      }
+    }
+  }
+  subscribe(topic) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    const pid = this.pktId++;
+    const body = this._concat([new Uint8Array([(pid >> 8) & 0xFF, pid & 0xFF]), this._strBytes(topic), new Uint8Array([0])]);
+    this.ws.send(this._concat([new Uint8Array([0x82]), this._remLenBytes(body.length), body]));
+  }
+  publish(topic, text) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    const body = this._concat([this._strBytes(topic), this._enc.encode(text || '')]);
+    this.ws.send(this._concat([new Uint8Array([0x30]), this._remLenBytes(body.length), body]));
+  }
+  end() {
+    this.closedByUser = true;
+    clearInterval(this.pingTimer);
+    clearTimeout(this.reconnTimer);
+    if (this.ws) { try { this.ws.close(); } catch (_) {} }
+  }
+}
+
+const HIST_MAX = 300;
+const hist = [];
+let scopePreset = 'heater';
+let zeroBase = null;
+let recording = false;
+const csvRows = [];
+let lastData = null;
+let client = null;
+let rxFrames = 0;
+
+function fmt(v, d){ return (v===undefined||v===null||!isFinite(v)) ? '--' : Number(v).toFixed(d); }
+function logLine(s){
+  const el = document.getElementById('cmdLog');
+  el.textContent = (el.textContent ? el.textContent + '\n' : '') + s;
+  if(el.textContent.length > 6000) el.textContent = el.textContent.slice(-5000);
+  el.scrollTop = el.scrollHeight;
+}
+function loadSaved(){
+  try{
+    const s = JSON.parse(localStorage.getItem('vtd_cloud_cfg') || '{}');
+    if(s.url) document.getElementById('cfgUrl').value = s.url;
+    if(s.prefix) document.getElementById('cfgPrefix').value = s.prefix;
+    if(s.pin !== undefined) document.getElementById('cfgPin').value = s.pin;
+    if(s.user) document.getElementById('cfgUser').value = s.user;
+  }catch(_){}
+}
+function saveCfg(){
+  localStorage.setItem('vtd_cloud_cfg', JSON.stringify({
+    url: document.getElementById('cfgUrl').value.trim(),
+    prefix: document.getElementById('cfgPrefix').value.trim(),
+    pin: document.getElementById('cfgPin').value.trim(),
+    user: document.getElementById('cfgUser').value.trim()
+  }));
+}
+function connectCloud(){
+  saveCfg();
+  if(client){ try{ client.end(); }catch(_){} client = null; }
+  const url = document.getElementById('cfgUrl').value.trim();
+  const prefix = document.getElementById('cfgPrefix').value.trim();
+  const user = document.getElementById('cfgUser').value.trim();
+  const pass = document.getElementById('cfgPass').value;
+  document.getElementById('subTopic').textContent = prefix + '/state';
+  document.getElementById('cloudStat').textContent = 'CONNECTING';
+  document.getElementById('linkDot').className = 'dot';
+
+  const opts = { clientId: 'vtd_web_' + Math.random().toString(16).slice(2,8), reconnectPeriod: 3000 };
+  if(user){ opts.username = user; opts.password = pass; }
+  logLine('[CLOUD] Connecting ' + url + ' -> ' + prefix + '/#');
+  client = new MiniMqttClient(url, opts);
+
+  client.on('connect', () => {
+    document.getElementById('cloudStat').textContent = 'CONNECTED';
+    document.getElementById('linkDot').className = 'dot on';
+    logLine('[CLOUD] Connected!');
+    client.subscribe(prefix + '/state');
+    client.subscribe(prefix + '/status');
+    client.subscribe(prefix + '/rsp');
+  });
+  client.on('reconnect', () => { document.getElementById('cloudStat').textContent = 'RECONNECT'; });
+  client.on('error', (err) => { logLine('[ERR] ' + err); document.getElementById('cloudStat').textContent = 'ERR'; document.getElementById('linkDot').className = 'dot off'; });
+  client.on('message', (topic, text) => {
+    if(topic === prefix + '/status'){
+      document.getElementById('devStat').textContent = text.toUpperCase();
+      document.getElementById('devStat').style.color = (text==='online') ? '#22c55e' : '#ef4444';
+    } else if(topic === prefix + '/rsp'){
+      logLine('< ' + text);
+    } else if(topic === prefix + '/state'){
+      try{
+        const d = JSON.parse(text);
+        rxFrames++;
+        document.getElementById('rxRate').textContent = 'RX Frames: ' + rxFrames;
+        if(document.getElementById('devStat').textContent === '--') document.getElementById('devStat').textContent = 'ONLINE';
+        applyData(d);
+      }catch(e){ logLine('[JSON ERR] ' + e); }
+    }
+  });
+}
+function sendCloudCmd(cmd, noPin){
+  if(!client || !client.connected){ logLine('[ERR] 云端未连接'); return; }
+  const prefix = document.getElementById('cfgPrefix').value.trim();
+  const pin = document.getElementById('cfgPin').value.trim();
+  const payload = (!noPin && pin) ? (pin + '|' + cmd) : cmd;
+  logLine('> ' + cmd);
+  client.publish(prefix + '/cmd', payload);
+}
+function sendRaw(){
+  const inp = document.getElementById('cmdInput');
+  const v = inp.value.trim();
+  if(!v) return;
+  inp.value = '';
+  sendCloudCmd(v, false);
+}
+function applySetpoint(){
+  const p = document.getElementById('setType').value;
+  const v = document.getElementById('setNum').value.trim();
+  if(v !== '') sendCloudCmd(p + v, false);
+}
+function setScopePreset(p){
+  scopePreset = p;
+  ['heater','power','brgns','brgew','tp'].forEach(k=>{
+    const id = 'pBtn' + (k==='heater'?'Heater':k==='power'?'Power':k==='brgns'?'BrgNS':k==='brgew'?'BrgEW':'TP');
+    document.getElementById(id).classList.toggle('active', k===p);
+  });
+  drawScope();
+}
+function zeroVector(){
+  if(!lastData || !lastData.tel) return;
+  const t = lastData.tel;
+  zeroBase = {re:t.re, rw:t.rw, rn:t.rn, rs:t.rs, tpe:t.tpe, tpw:t.tpw, tpn:t.tpn, tps:t.tps};
+  document.getElementById('zeroInfo').textContent = '已归零 @' + (t.t/1000).toFixed(1) + 's';
+  drawCompass(t);
+}
+function toggleRecord(){
+  recording = !recording;
+  const btn = document.getElementById('recBtn');
+  btn.textContent = recording ? '停止录数' : '开始录数 (CSV)';
+  btn.classList.toggle('active', recording);
+}
+function clearCsv(){ csvRows.length = 0; document.getElementById('recCnt').textContent = '0'; }
+function downloadCsv(){
+  if(!csvRows.length){ alert('暂无录制数据'); return; }
+  const hdr = 't_ms,mode,phase,heat,rh,rset,p_mw,duty,vheat,ih_ma,renv,ta_c,vsys,pwr,vbrg,sens,re,rw,rn,rs,tpe_mv,tpw_mv,tpn_mv,tps_mv,flags\n';
+  const blob = new Blob([hdr + csvRows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'vtd_cloud_' + new Date().toISOString().replace(/[:.]/g,'-') + '.csv';
+  a.click();
+}
+function computeVector(t){
+  let src = document.getElementById('vecSrc').value;
+  if(src === 'auto') src = (t.sens === 'RES') ? 'res' : 'tp';
+  const z = zeroBase || {re:0,rw:0,rn:0,rs:0,tpe:0,tpw:0,tpn:0,tps:0};
+  if(src === 'res'){
+    const dx = (t.re - z.re) - (t.rw - z.rw);
+    const dy = (t.rn - z.rn) - (t.rs - z.rs);
+    return {dx, dy, unit:'Ω', scale: zeroBase ? 5.0 : 20.0};
+  }
+  const dx = (t.tpe - z.tpe) - (t.tpw - z.tpw);
+  const dy = (t.tpn - z.tpn) - (t.tps - z.tps);
+  return {dx, dy, unit:'mV', scale: 5.0};
+}
+function drawCompass(t){
+  const c = document.getElementById('compass');
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w/2, cy = h/2, R = w/2 - 20;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = '#1e2d45'; ctx.lineWidth = 1;
+  [0.33,0.66,1.0].forEach(k=>{ctx.beginPath();ctx.arc(cx,cy,R*k,0,Math.PI*2);ctx.stroke();});
+  ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+  ctx.fillStyle = '#8899b4'; ctx.font = '11px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('N',cx,10); ctx.fillText('S',cx,h-10); ctx.fillText('W',10,cy); ctx.fillText('E',w-10,cy);
+  if(!t) return;
+  const v = computeVector(t);
+  const mag = Math.hypot(v.dx, v.dy);
+  const ang = (Math.atan2(v.dx, v.dy) * 180 / Math.PI + 360) % 360;
+  document.getElementById('vecMag').textContent = mag.toFixed(3) + ' ' + v.unit;
+  document.getElementById('vecAng').textContent = (mag > 1e-6 ? ang.toFixed(1) + '°' : '--');
+  const rNorm = Math.min(1.0, mag / Math.max(v.scale, 1e-3));
+  const ux = mag > 1e-9 ? (v.dx / mag) : 0;
+  const uy = mag > 1e-9 ? (v.dy / mag) : 0;
+  const px = cx + ux * rNorm * R;
+  const py = cy - uy * rNorm * R;
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(px,py); ctx.stroke();
+  ctx.fillStyle = '#2dd4bf';
+  ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2); ctx.fill();
+}
+function drawScope(){
+  const c = document.getElementById('scope');
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = '#182438'; ctx.lineWidth = 1;
+  for(let i=1;i<4;i++){const y=h*i/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  for(let i=1;i<6;i++){const x=w*i/6;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  if(hist.length < 2) return;
+  let specs = [];
+  if(scopePreset==='heater') specs=[{k:'rh',lbl:'Rh(Ω)',col:'#38bdf8'},{k:'rset',lbl:'Rset(Ω)',col:'#f59e0b'}];
+  else if(scopePreset==='power') specs=[{k:'p',lbl:'P(mW)',col:'#2dd4bf'},{k:'duty',lbl:'Duty(%)',col:'#a78bfa'}];
+  else if(scopePreset==='brgns') specs=[{k:'rn',lbl:'RN(Ω)',col:'#38bdf8'},{k:'rs',lbl:'RS(Ω)',col:'#22c55e'}];
+  else if(scopePreset==='brgew') specs=[{k:'re',lbl:'RE(Ω)',col:'#38bdf8'},{k:'rw',lbl:'RW(Ω)',col:'#f59e0b'}];
+  else specs=[{k:'tpe',lbl:'TPE(mV)',col:'#38bdf8'},{k:'tpw',lbl:'TPW(mV)',col:'#f59e0b'},{k:'tpn',lbl:'TPN(mV)',col:'#22c55e'},{k:'tps',lbl:'TPS(mV)',col:'#a78bfa'}];
+
+  let mn = Infinity, mx = -Infinity;
+  hist.forEach(pt=>specs.forEach(s=>{const v=pt[s.k];if(isFinite(v)){if(v<mn)mn=v;if(v>mx)mx=v;}}));
+  if(!isFinite(mn)) return;
+  if(mx - mn < 1e-4){mn -= 0.5; mx += 0.5;} else {const pad=(mx-mn)*0.12; mn-=pad; mx+=pad;}
+  specs.forEach(s=>{
+    ctx.strokeStyle = s.col; ctx.lineWidth = 2; ctx.beginPath();
+    hist.forEach((pt,idx)=>{
+      const x = (idx / (HIST_MAX - 1)) * w;
+      const y = h - ((pt[s.k] - mn) / (mx - mn)) * (h - 18) - 9;
+      if(idx===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  });
+  ctx.fillStyle='#8899b4'; ctx.font='11px monospace';
+  ctx.fillText(mx.toFixed(3), 6, 14);
+  ctx.fillText(mn.toFixed(3), 6, h - 6);
+  const leg = specs.map(s=>`<span style="color:${s.col}">${s.lbl}: ${fmt(hist[hist.length-1][s.k],3)}</span>`).join(' &nbsp;|&nbsp; ');
+  document.getElementById('scopeLegend').innerHTML = leg;
+}
+function applyData(d){
+  lastData = d;
+  const t = d.tel || {};
+  document.getElementById('identLine').textContent = `STM32 ${d.stm32_fw||'--'} (${d.stm32_uid||'--'}) | STA ${d.sta_ip||'--'} | Pub #${d.mqtt_pub||0}`;
+  document.getElementById('vsysVal').textContent = fmt(t.vsys,3)+'V';
+  document.getElementById('modePill').textContent = t.mode || '--';
+  document.getElementById('rhVal').textContent = fmt(t.rh,3);
+  document.getElementById('rsetVal').textContent = fmt(t.rset,3);
+  document.getElementById('drVal').textContent = (t.rset>0.1) ? fmt(t.rh - t.rset,3) : '--';
+  document.getElementById('pVal').textContent = fmt(t.p,2);
+  document.getElementById('dutyVal').textContent = fmt(t.duty,1);
+  document.getElementById('vhVal').textContent = fmt(t.vheat,3);
+  document.getElementById('ihVal').textContent = fmt(t.ih,2);
+  document.getElementById('taVal').textContent = fmt(t.ta,2);
+  document.getElementById('renvVal').textContent = fmt(t.renv,2);
+  document.getElementById('vcmVal').textContent = fmt(t.vcm,3);
+  document.getElementById('vbrgVal').textContent = fmt(t.vbrg,3);
+  document.getElementById('flagsVal').textContent = t.flags || '0x000';
+  document.getElementById('telCnt').textContent = d.tel_count;
+
+  const pTag = document.getElementById('phaseTag');
+  pTag.textContent = t.phase || 'IDLE';
+  pTag.className = 'tag ' + (t.phase==='RUN' ? 'run' : (t.phase==='CAL' ? 'warn' : 'safe'));
+  const hTag = document.getElementById('heatTag');
+  hTag.textContent = t.heat ? 'HEATING' : 'OFF';
+  hTag.className = 'tag ' + (t.heat ? 'warn' : '');
+  document.getElementById('sensTag').textContent = t.sens || 'TP';
+  document.getElementById('pwrTag').textContent = t.pwr || 'USB';
+
+  document.getElementById('rnVal').textContent = fmt(t.rn,2)+' Ω';
+  document.getElementById('rsVal').textContent = fmt(t.rs,2)+' Ω';
+  document.getElementById('reVal').textContent = fmt(t.re,2)+' Ω';
+  document.getElementById('rwVal').textContent = fmt(t.rw,2)+' Ω';
+  document.getElementById('tpnVal').textContent = fmt(t.tpn,3);
+  document.getElementById('tpsVal').textContent = fmt(t.tps,3);
+  document.getElementById('tpeVal').textContent = fmt(t.tpe,3);
+  document.getElementById('tpwVal').textContent = fmt(t.tpw,3);
+
+  hist.push(t);
+  if(hist.length > HIST_MAX) hist.shift();
+  if(recording){
+    csvRows.push([t.t,t.mode,t.phase,t.heat,t.rh,t.rset,t.p,t.duty,t.vheat,t.ih,t.renv,t.ta,t.vsys,t.pwr,t.vbrg,t.sens,t.re,t.rw,t.rn,t.rs,t.tpe,t.tpw,t.tpn,t.tps,t.flags].join(','));
+    document.getElementById('recCnt').textContent = csvRows.length;
+  }
+  drawCompass(t);
+  drawScope();
+}
+function initApp(){
+  loadSaved();
+  drawCompass(null);
+  drawScope();
+  connectCloud();
+}
+window.addEventListener('DOMContentLoaded', initApp);
+</script>
+</body>
+</html>
